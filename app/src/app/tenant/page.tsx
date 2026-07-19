@@ -1,0 +1,375 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { StatusBadge } from '@/components/badges'
+
+interface Property {
+  id: number
+  name: string
+  address: string
+}
+
+interface Ticket {
+  id: number
+  property_name: string
+  title: string
+  status: string
+  priority: string
+  category: string
+  created_at: string
+}
+
+const CATEGORIES = [
+  { value: 'plumbing', label: 'Plumbing' },
+  { value: 'electrical', label: 'Electrical' },
+  { value: 'hvac', label: 'HVAC / Climate Control' },
+  { value: 'maintenance', label: 'General Maintenance' },
+  { value: 'security', label: 'Security / Locks' },
+  { value: 'pest', label: 'Pest Control' },
+  { value: 'cleaning', label: 'Cleaning' },
+  { value: 'general', label: 'Other' },
+]
+
+const PRIORITIES = [
+  { value: 'low', label: 'Low', desc: 'Non-urgent, can wait a few days' },
+  { value: 'normal', label: 'Normal', desc: 'Needs attention within a week' },
+  { value: 'high', label: 'High', desc: 'Urgent — please respond soon' },
+  { value: 'urgent', label: 'Emergency', desc: 'Safety risk or major damage' },
+]
+
+const PRIORITY_COLORS: Record<string, string> = {
+  low: 'border-slate-200',
+  normal: 'border-blue-200',
+  high: 'border-orange-200',
+  urgent: 'border-red-200',
+}
+const PRIORITY_SELECTED: Record<string, string> = {
+  low: 'border-slate-400 bg-slate-50',
+  normal: 'border-blue-500 bg-blue-50',
+  high: 'border-orange-500 bg-orange-50',
+  urgent: 'border-red-500 bg-red-50',
+}
+
+type View = 'form' | 'success' | 'track'
+
+const EMPTY_FORM = {
+  property_id: '',
+  tenant_name: '',
+  tenant_email: '',
+  tenant_phone: '',
+  title: '',
+  description: '',
+  category: 'general',
+  priority: 'normal',
+}
+
+export default function TenantPage() {
+  const [view, setView] = useState<View>('form')
+  const [properties, setProperties] = useState<Property[]>([])
+  const [loading, setLoading] = useState(false)
+  const [submittedId, setSubmittedId] = useState<number | null>(null)
+  const [form, setForm] = useState(EMPTY_FORM)
+
+  const [trackEmail, setTrackEmail] = useState('')
+  const [myTickets, setMyTickets] = useState<Ticket[]>([])
+  const [trackLoading, setTrackLoading] = useState(false)
+  const [trackSearched, setTrackSearched] = useState(false)
+
+  useEffect(() => {
+    fetch('/api/properties')
+      .then(r => r.json())
+      .then(setProperties)
+  }, [])
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    setLoading(true)
+    try {
+      const res = await fetch('/api/tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, property_id: Number(form.property_id) }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        setSubmittedId(data.id)
+        setView('success')
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleTrack(e: React.FormEvent) {
+    e.preventDefault()
+    setTrackLoading(true)
+    setTrackSearched(false)
+    try {
+      const res = await fetch(`/api/tickets?email=${encodeURIComponent(trackEmail)}`)
+      if (res.ok) {
+        setMyTickets(await res.json())
+        setTrackSearched(true)
+      }
+    } finally {
+      setTrackLoading(false)
+    }
+  }
+
+  if (view === 'success') {
+    return (
+      <main className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-10 max-w-md w-full text-center">
+          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg className="w-8 h-8 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+          <h2 className="text-2xl font-bold text-slate-800 mb-2">Ticket Submitted!</h2>
+          <p className="text-slate-500 mb-1">
+            Ticket <span className="font-mono font-semibold text-slate-700">#{submittedId}</span> has been received.
+          </p>
+          <p className="text-slate-400 text-sm mb-8">We&apos;ll be in touch via your email address.</p>
+          <div className="flex gap-3 justify-center">
+            <button
+              onClick={() => { setForm(EMPTY_FORM); setView('form') }}
+              className="px-5 py-2.5 border border-slate-300 rounded-lg text-slate-700 hover:bg-slate-50 transition text-sm font-medium"
+            >
+              New Ticket
+            </button>
+            <button
+              onClick={() => { setTrackEmail(form.tenant_email); setView('track') }}
+              className="px-5 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-medium"
+            >
+              Track My Tickets
+            </button>
+          </div>
+          <div className="mt-6">
+            <Link href="/" className="text-slate-400 hover:text-slate-500 text-sm">← Home</Link>
+          </div>
+        </div>
+      </main>
+    )
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-50">
+      <div className="max-w-2xl mx-auto px-4 py-10">
+        <div className="mb-8">
+          <Link href="/" className="inline-flex items-center gap-1 text-slate-400 hover:text-slate-600 text-sm mb-5 transition">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+            Home
+          </Link>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold text-slate-800">PropDesk</h1>
+            <span className="text-slate-300">|</span>
+            <span className="text-lg text-slate-500">Tenant Portal</span>
+          </div>
+          <p className="text-slate-500 mt-1">Submit a request or check ticket status</p>
+        </div>
+
+        <div className="flex gap-1 bg-slate-200 rounded-xl p-1 mb-8">
+          <button
+            onClick={() => setView('form')}
+            className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${view === 'form' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600 hover:text-slate-700'}`}
+          >
+            Submit a Ticket
+          </button>
+          <button
+            onClick={() => setView('track')}
+            className={`flex-1 py-2 rounded-lg text-sm font-medium transition ${view === 'track' ? 'bg-white text-slate-800 shadow-sm' : 'text-slate-600 hover:text-slate-700'}`}
+          >
+            Track My Tickets
+          </button>
+        </div>
+
+        {view === 'form' && (
+          <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">Property *</label>
+              <select
+                required
+                value={form.property_id}
+                onChange={e => setForm(f => ({ ...f, property_id: e.target.value }))}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              >
+                <option value="">Select your property...</option>
+                {properties.map(p => (
+                  <option key={p.id} value={p.id}>{p.name} — {p.address}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Your Name *</label>
+                <input
+                  required
+                  type="text"
+                  value={form.tenant_name}
+                  onChange={e => setForm(f => ({ ...f, tenant_name: e.target.value }))}
+                  placeholder="Jane Smith"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Phone</label>
+                <input
+                  type="tel"
+                  value={form.tenant_phone}
+                  onChange={e => setForm(f => ({ ...f, tenant_phone: e.target.value }))}
+                  placeholder="+1 555 000 0000"
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">Email Address *</label>
+              <input
+                required
+                type="email"
+                value={form.tenant_email}
+                onChange={e => setForm(f => ({ ...f, tenant_email: e.target.value }))}
+                placeholder="you@example.com"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">Category *</label>
+              <select
+                value={form.category}
+                onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+              >
+                {CATEGORIES.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">Issue Title *</label>
+              <input
+                required
+                type="text"
+                value={form.title}
+                onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                placeholder="e.g., Leaking faucet in bathroom"
+                className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">Description *</label>
+              <textarea
+                required
+                rows={4}
+                value={form.description}
+                onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
+                placeholder="Describe the problem in detail — location within your unit, when it started, etc."
+                className="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">Priority Level</label>
+              <div className="grid grid-cols-2 gap-2">
+                {PRIORITIES.map(p => (
+                  <label
+                    key={p.value}
+                    className={`flex items-start gap-3 p-3 rounded-xl border-2 cursor-pointer transition ${
+                      form.priority === p.value
+                        ? PRIORITY_SELECTED[p.value]
+                        : `${PRIORITY_COLORS[p.value]} hover:bg-slate-50`
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="priority"
+                      value={p.value}
+                      checked={form.priority === p.value}
+                      onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}
+                      className="mt-0.5 accent-blue-600"
+                    />
+                    <div>
+                      <div className="text-sm font-semibold text-slate-800">{p.label}</div>
+                      <div className="text-xs text-slate-500 mt-0.5">{p.desc}</div>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white font-semibold py-3 rounded-xl transition text-sm"
+            >
+              {loading ? 'Submitting...' : 'Submit Ticket'}
+            </button>
+          </form>
+        )}
+
+        {view === 'track' && (
+          <div className="space-y-5">
+            <form onSubmit={handleTrack} className="bg-white rounded-2xl border border-slate-200 p-6">
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                Enter your email to find your tickets
+              </label>
+              <div className="flex gap-3">
+                <input
+                  required
+                  type="email"
+                  value={trackEmail}
+                  onChange={e => setTrackEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="flex-1 border border-slate-300 rounded-lg px-3 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+                <button
+                  type="submit"
+                  disabled={trackLoading}
+                  className="px-5 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-60 transition text-sm font-semibold"
+                >
+                  {trackLoading ? 'Searching...' : 'Search'}
+                </button>
+              </div>
+            </form>
+
+            {trackSearched && myTickets.length === 0 && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-400">
+                No tickets found for <span className="font-mono text-slate-500">{trackEmail}</span>
+              </div>
+            )}
+
+            {myTickets.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-sm font-medium text-slate-600 px-1">
+                  {myTickets.length} ticket{myTickets.length !== 1 ? 's' : ''} found
+                </p>
+                {myTickets.map(t => (
+                  <div key={t.id} className="bg-white rounded-xl border border-slate-200 p-4">
+                    <div className="flex items-start justify-between gap-3 mb-1">
+                      <div className="flex-1 min-w-0">
+                        <span className="text-xs text-slate-400 font-mono">#{t.id}</span>
+                        <h4 className="font-semibold text-slate-800 truncate">{t.title}</h4>
+                        <p className="text-sm text-slate-500">{t.property_name}</p>
+                      </div>
+                      <StatusBadge status={t.status} />
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-slate-400 mt-2">
+                      <span className="capitalize">{t.category}</span>
+                      <span>·</span>
+                      <span>{new Date(t.created_at).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </main>
+  )
+}

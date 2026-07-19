@@ -1,0 +1,57 @@
+import Database from 'better-sqlite3'
+import path from 'path'
+
+declare global {
+  // eslint-disable-next-line no-var
+  var __db: Database.Database | undefined
+}
+
+function getDb(): Database.Database {
+  if (!global.__db) {
+    const dbPath = path.join(process.cwd(), 'data', 'propdesk.db')
+    global.__db = new Database(dbPath)
+    global.__db.pragma('journal_mode = WAL')
+    global.__db.pragma('foreign_keys = ON')
+    initSchema(global.__db)
+  }
+  return global.__db
+}
+
+function initSchema(db: Database.Database) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS properties (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      address TEXT NOT NULL,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS tickets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      property_id INTEGER NOT NULL,
+      tenant_name TEXT NOT NULL,
+      tenant_email TEXT NOT NULL,
+      tenant_phone TEXT,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      category TEXT NOT NULL DEFAULT 'general',
+      priority TEXT NOT NULL DEFAULT 'normal',
+      status TEXT NOT NULL DEFAULT 'open',
+      admin_notes TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (property_id) REFERENCES properties(id)
+    );
+  `)
+
+  const { count } = db.prepare('SELECT COUNT(*) as count FROM properties').get() as { count: number }
+  if (count === 0) {
+    const insert = db.prepare('INSERT INTO properties (name, address) VALUES (?, ?)')
+    insert.run('Sunset Apartments', '123 Sunset Blvd')
+    insert.run('Oak Tree Residences', '456 Oak Tree Lane')
+    insert.run('Harbor View Towers', '789 Harbor Dr, Building A')
+    insert.run('Maple Grove Complex', '321 Maple Grove Ave')
+  }
+}
+
+export default getDb
